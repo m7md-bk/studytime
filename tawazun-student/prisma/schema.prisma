@@ -1,0 +1,203 @@
+// Prisma Schema for Tawazun Student Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  subjects      Subject[]
+  studySessions StudySession[]
+  assignments   Assignment[]
+  exams         Exam[]
+  budgets       Budget[]
+  expenses      Expense[]
+  achievements  Achievement[]
+  notifications Notification[]
+  userSettings  UserSettings?
+  
+  // Gamification
+  xp            Int       @default(0)
+  level         Int       @default(1)
+  streak        Int       @default(0)
+  lastActive    DateTime? @default(now())
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Subject {
+  id          String   @id @default(cuid())
+  name        String
+  color       String   @default("#3B82F6")
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments Assignment[]
+  exams       Exam[]
+  studyHours  Float      @default(0)
+}
+
+model StudySession {
+  id          String   @id @default(cuid())
+  userId      String
+  subjectId   String?
+  startTime   DateTime
+  endTime     DateTime?
+  duration    Int      // in minutes
+  mode        String   @default("pomodoro") // pomodoro, deepFocus, custom
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject     Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  subjectId   String
+  userId      String
+  dueDate     DateTime
+  completed   Boolean  @default(false)
+  priority    String   @default("medium") // low, medium, high
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  subject     User     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Exam {
+  id          String   @id @default(cuid())
+  title       String
+  subjectId   String
+  userId      String
+  date        DateTime
+  location    String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  subject     User     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Budget {
+  id          String   @id @default(cuid())
+  userId      String
+  amount      Float
+  period      String   @default("monthly") // weekly, monthly, yearly
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenses    Expense[]
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  userId      String
+  budgetId    String?
+  amount      Float
+  category    String   // food, transport, supplies, entertainment, other
+  description String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budget      Budget?  @relation(fields: [budgetId], references: [id], onDelete: SetNull)
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // study_hours, streak, budget, assignment, exam
+  title       String
+  description String
+  unlockedAt  DateTime @default(now())
+  points      Int      @default(10)
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   // reminder, alert, achievement, info
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSettings {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  theme           String   @default("light") // light, dark, system
+  language        String   @default("ar") // ar, en
+  notifications   Boolean  @default(true)
+  pomodoroWork    Int      @default(25)
+  pomodoroBreak   Int      @default(5)
+  deepFocusWork   Int      @default(50)
+  deepFocusBreak  Int      @default(10)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
